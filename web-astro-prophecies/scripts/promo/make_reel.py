@@ -1,8 +1,8 @@
 """9:16 'we are live' Instagram reel. Inputs in /tmp/reel (stills s2-s4, v1-v5.mp3), sage still + bgm in /tmp/hf/cache."""
-import subprocess, math, numpy as np
+import os, subprocess, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 W,H,FPS=1080,1920,30
-APP='/home/user/rork-app/web-astro-prophecies'
+APP=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..'))
 IVORY=(255,249,239); GOLD=(201,162,75); SAFF=(242,107,29)
 def font(p,s,w=None):
     f=ImageFont.truetype(p,s)

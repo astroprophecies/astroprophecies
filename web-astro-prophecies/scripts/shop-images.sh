@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Downloads generated shop category art and converts to 640px WebP in public/shop/.
 set -e
-B=https://c7oi8xwbvmyqmdwypgl42.rork.app/~assets/img
+: "${ASSET_BASE_URL:?Set ASSET_BASE_URL to download shop images}"
+B="${ASSET_BASE_URL%/}/img"
 while read name id; do
   curl -sfL "$B/$id.png" -o /tmp/shopimg/$name.png
   python3 -c "from PIL import Image;im=Image.open('/tmp/shopimg/$name.png').convert('RGB');im.thumbnail((640,640));im.save('public/shop/$name.webp','WEBP',quality=78)"

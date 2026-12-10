@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-// Rork Auth (Google sign-in). Tokens live in localStorage, shared between the
+// Google sign-in via OAuth PKCE. Tokens live in localStorage, shared between the
 // main site and the chat window (same origin), so signing in once covers both.
 
 const AUTH_URL = import.meta.env.EXPO_PUBLIC_RORK_AUTH_URL as string;
@@ -74,7 +74,7 @@ function userFromToken(token: string): AuthUser | null {
   }
 }
 
-/** Preview = inside the Rork iframe, or a window opened from it on the preview host. */
+/** Preview = inside an embedded preview iframe, or a window opened from it on the preview host. */
 function isPreviewEnv(): boolean {
   if (window.parent !== window) return true;
   return /\.rork\.live$/.test(window.location.hostname) || window.location.hostname === "localhost";

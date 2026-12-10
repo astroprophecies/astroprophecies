@@ -50,19 +50,19 @@ CACHE = os.environ.get("UAP_PROMO_CACHE", "/tmp/uappromo/cache")
 FONTS = os.environ.get("UAP_FONTS", "/tmp/uapvid/fonts")
 CHECK_DIR = os.environ.get("UAP_PROMO_CHECK", "/tmp/uappromo/check")
 
-ASSET = "https://c7oi8xwbvmyqmdwypgl42.rork.app/~assets"
+ASSET = os.environ.get("ASSET_BASE_URL", "").rstrip("/")
 REMOTE = {
-    "welcome.png": ASSET + "/img/ce96ec93-9efd-4785-b3a7-033209775c8b.png",
-    "chart.png": ASSET + "/img/03b26a4f-60e1-4c66-a145-6be261daacc6.png",
-    "tour.png": ASSET + "/img/49776c95-e5f4-4bfe-b2c9-730b35a25507.png",
-    "live.png": ASSET + "/img/3c06da49-a170-4b10-9899-79573bdbd01b.png",
-    "cert.png": ASSET + "/img/b1bd5b22-c8e5-4d23-aef5-565e2fffb74e.png",
-    "tour.mp4": ASSET + "/vid/aef75fdc-daea-4175-bec7-fc13514ae149.mp4",
-    "vo1.mp3": ASSET + "/aud/72e83738-7cb4-47d0-afee-80d0970dbcbb.mp3",
-    "vo2.mp3": ASSET + "/aud/09d69c95-8faa-4cc8-8ba7-9faf72804c5f.mp3",
-    "vo3.mp3": ASSET + "/aud/1f55acb2-0bb7-4407-8105-ba8fefc191cd.mp3",
-    "vo4.mp3": ASSET + "/aud/be6ba515-a52f-48ba-b679-5a17e803ab22.mp3",
-    "bright.mp3": ASSET + "/aud/0061b70f-64f0-4013-9952-92d8510b6841.mp3",
+    "welcome.png": "/img/ce96ec93-9efd-4785-b3a7-033209775c8b.png",
+    "chart.png": "/img/03b26a4f-60e1-4c66-a145-6be261daacc6.png",
+    "tour.png": "/img/49776c95-e5f4-4bfe-b2c9-730b35a25507.png",
+    "live.png": "/img/3c06da49-a170-4b10-9899-79573bdbd01b.png",
+    "cert.png": "/img/b1bd5b22-c8e5-4d23-aef5-565e2fffb74e.png",
+    "tour.mp4": "/vid/aef75fdc-daea-4175-bec7-fc13514ae149.mp4",
+    "vo1.mp3": "/aud/72e83738-7cb4-47d0-afee-80d0970dbcbb.mp3",
+    "vo2.mp3": "/aud/09d69c95-8faa-4cc8-8ba7-9faf72804c5f.mp3",
+    "vo3.mp3": "/aud/1f55acb2-0bb7-4407-8105-ba8fefc191cd.mp3",
+    "vo4.mp3": "/aud/be6ba515-a52f-48ba-b679-5a17e803ab22.mp3",
+    "bright.mp3": "/aud/0061b70f-64f0-4013-9952-92d8510b6841.mp3",
 }
 
 # University palette (DESIGN.md)
@@ -86,8 +86,10 @@ def src(name):
     if os.path.exists(p):
         return p
     if name in REMOTE:
+        if not ASSET:
+            raise SystemExit(f"missing input: {p} (set ASSET_BASE_URL to download remote assets)")
         os.makedirs(CACHE, exist_ok=True)
-        urllib.request.urlretrieve(REMOTE[name], p)
+        urllib.request.urlretrieve(ASSET + REMOTE[name], p)
         return p
     raise SystemExit(f"missing input: {p}")
 

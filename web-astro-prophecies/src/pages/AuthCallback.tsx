@@ -13,7 +13,7 @@ export default function AuthCallback() {
     if (ran.current) return;
     ran.current = true;
     const code = new URLSearchParams(window.location.search).get("code");
-    // Rork's sign-in always returns to the rork.app address. If the login was started on the
+    // OAuth sign-in returns to the primary preview origin. If the login was started on the
     // custom domain, this origin holds no PKCE verifier, so hand the code back to that domain
     // (which does) and let it finish the sign-in there.
     if (code && !localStorage.getItem("rork:pkce_verifier") && window.location.hostname !== CUSTOM_HOST) {

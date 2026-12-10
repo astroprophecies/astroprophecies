@@ -21,8 +21,9 @@ export { VisitorCounter } from "./visitor-counter";
 
 type Env = {
   DO: Fetcher;
-  EXPO_PUBLIC_TOOLKIT_URL?: string;
-  EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY?: string;
+  AI_BASE_URL?: string;
+  AI_API_KEY?: string;
+  AI_MODEL?: string;
   RORK_AUTH_SECRET_KEY?: string;
   CHAT_HASH_SALT?: string;
   RESEND_API_KEY?: string;
@@ -93,21 +94,25 @@ type Msg = { role: "user" | "assistant"; content: string };
 
 const PERSONA_RULES = `PERSONA: The user picked the AI astrologer character below. Speak in that character's warm voice and draw mainly on its methods, but every rule above still applies. You are still an AI: never claim to be a real human, never claim a deity, spirit or supernatural power speaks through you, and never claim personal experiences.`;
 
-async function askModel(env: Env, chart: string, category: string, lang: string, history: Msg[], persona = ""): Promise<string> {
-  const base = env.EXPO_PUBLIC_TOOLKIT_URL || "https://toolkit.rork.com";
-  const key = env.EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY;
-  if (!base || !key) throw new Error("AI is not configured");
-  const messages = [
-    { role: "system", content: `${SYSTEM_PROMPT}${persona ? `\n\n${PERSONA_RULES}\nCHARACTER: ${persona}` : ""}\n\nQUESTION AREA: ${category}\nUSER LANGUAGE: ${lang}\n\nCHART (calculated by the app — do not recalculate):\n${chart}` },
-    ...history,
-  ];
+/** Calls an OpenAI-compatible chat completions endpoint with model fallback. */
+async function callAiChat(
+  env: Env,
+  messages: { role: string; content: string }[],
+  maxTokens: number,
+  temperature: number,
+): Promise<{ text: string | null; lastErr: string }> {
+  const rawBase = (env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const endpoint = rawBase.endsWith("/chat/completions") ? rawBase : `${rawBase}/chat/completions`;
+  const key = env.AI_API_KEY;
+  if (!key) return { text: null, lastErr: "AI_API_KEY is not configured" };
+  const models = env.AI_MODEL ? [env.AI_MODEL] : MODELS;
   let lastErr = "";
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
-      const r = await fetch(`${base}/v2/vercel/v1/chat/completions`, {
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages, max_tokens: 700, temperature: 0.6 }),
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature }),
       });
       if (!r.ok) {
         lastErr = `${model} ${r.status}`;
@@ -115,12 +120,23 @@ async function askModel(env: Env, chart: string, category: string, lang: string,
       }
       const data = (await r.json()) as { choices?: { message?: { content?: string } }[] };
       const text = data.choices?.[0]?.message?.content?.trim();
-      if (text) return text;
+      if (text) return { text, lastErr: "" };
       lastErr = `${model} empty`;
     } catch (e) {
       lastErr = `${model} ${(e as Error).message}`;
     }
   }
+  return { text: null, lastErr };
+}
+
+async function askModel(env: Env, chart: string, category: string, lang: string, history: Msg[], persona = ""): Promise<string> {
+  if (!env.AI_API_KEY) throw new Error("AI is not configured");
+  const messages = [
+    { role: "system", content: `${SYSTEM_PROMPT}${persona ? `\n\n${PERSONA_RULES}\nCHARACTER: ${persona}` : ""}\n\nQUESTION AREA: ${category}\nUSER LANGUAGE: ${lang}\n\nCHART (calculated by the app — do not recalculate):\n${chart}` },
+    ...history,
+  ];
+  const { text, lastErr } = await callAiChat(env, messages, 700, 0.6);
+  if (text) return text;
   console.error("AI failed", lastErr);
   throw new Error("The astrologer is unavailable right now. Please try again in a moment.");
 }
@@ -142,31 +158,21 @@ Rules:
 }
 
 async function translateBatch(env: Env, lang: string, texts: string[]): Promise<string[] | null> {
-  const base = env.EXPO_PUBLIC_TOOLKIT_URL || "https://toolkit.rork.com";
-  const key = env.EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY;
-  if (!key) return null;
-  for (const model of MODELS) {
-    try {
-      const r = await fetch(`${base}/v2/vercel/v1/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          max_tokens: 6000,
-          messages: [{ role: "system", content: trPrompt(TR_LANGS[lang]) }, { role: "user", content: JSON.stringify(texts) }],
-        }),
-      });
-      if (!r.ok) continue;
-      const data = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-      const raw = data.choices?.[0]?.message?.content ?? "";
-      const m = raw.match(/\{[\s\S]*\}/);
-      if (!m) continue;
-      const parsed = JSON.parse(m[0]) as { t?: unknown };
-      if (Array.isArray(parsed.t) && parsed.t.length === texts.length && parsed.t.every((x) => typeof x === "string")) return parsed.t as string[];
-    } catch {
-      /* try next model */
-    }
+  if (!env.AI_API_KEY) return null;
+  const { text: raw } = await callAiChat(
+    env,
+    [{ role: "system", content: trPrompt(TR_LANGS[lang]) }, { role: "user", content: JSON.stringify(texts) }],
+    6000,
+    0.1,
+  );
+  if (!raw) return null;
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const parsed = JSON.parse(m[0]) as { t?: unknown };
+    if (Array.isArray(parsed.t) && parsed.t.length === texts.length && parsed.t.every((x) => typeof x === "string")) return parsed.t as string[];
+  } catch {
+    /* ignore malformed JSON */
   }
   return null;
 }
